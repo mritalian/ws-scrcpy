@@ -47,6 +47,7 @@ export class Config {
     private static parseServerItem(config: Partial<ServerItem> = {}): ServerItem {
         const secure = config.secure || false;
         const port = config.port || (secure ? 443 : 80);
+        const host = typeof config.host === 'string' && config.host.trim() ? config.host.trim() : undefined;
         const options = config.options;
         const redirectToSecure = config.redirectToSecure || false;
         if (secure && !options) {
@@ -69,6 +70,9 @@ export class Config {
             port,
             redirectToSecure,
         };
+        if (host) {
+            serverItem.host = host;
+        }
         if (typeof options !== 'undefined') {
             serverItem.options = options;
         }

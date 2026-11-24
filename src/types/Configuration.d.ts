@@ -28,6 +28,8 @@ export type ExtendedServerOption = https.ServerOptions & {
 export interface ServerItem {
     secure: boolean;
     port: number;
+    /** Interface to bind. Defaults to WS_SCRCPY_HOST or all interfaces. */
+    host?: string;
     options?: ExtendedServerOption;
     redirectToSecure?:
         | {

@@ -12,6 +12,7 @@ import { EnvName } from '../EnvName';
 const DEFAULT_STATIC_DIR = path.join(__dirname, './public');
 
 const PATHNAME = process.env[EnvName.WS_SCRCPY_PATHNAME] || __PATHNAME__;
+const HOST = process.env[EnvName.WS_SCRCPY_HOST] || '';
 
 export type ServerAndPort = {
     server: https.Server | http.Server;
@@ -127,7 +128,7 @@ export class HttpServer extends TypedEmitter<HttpServerEvents> implements Servic
                 server = http.createServer(options, currentApp);
             }
             this.servers.push({ server, port });
-            server.listen(port, () => {
+            server.listen(port, serverItem.host || HOST || undefined, () => {
                 Utils.printListeningMsg(proto, port, PATHNAME);
             });
         });

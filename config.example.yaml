@@ -9,6 +9,8 @@ runApplTracker: false;
 # HTTP[s] servers configuration
 server:
   - secure: false
+    # Optional bind interface. WS_SCRCPY_HOST overrides this default.
+    host: 127.0.0.1
     port: 8000
     redirectToSecure:
       port: 8443
