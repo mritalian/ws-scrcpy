@@ -48,6 +48,13 @@ export class StreamClientScrcpy
 {
     public static ACTION = 'stream';
     private static players: Map<string, PlayerClass> = new Map<string, PlayerClass>();
+    // Fit-to-screen normally encodes at the size of the video container. In the
+    // tile view (and in small browser windows) that container can be only a few
+    // hundred pixels wide, which gives every viewer a tiny 128-300 px stream.
+    // Encode at least a legible phone-sized frame and let the player scale it
+    // down for the tile.
+    private static readonly MIN_FIT_WIDTH = 360;
+    private static readonly MIN_FIT_HEIGHT = 800;
 
     private controlButtons?: HTMLElement;
     private videoDiv?: HTMLElement;
@@ -246,15 +253,15 @@ export class StreamClientScrcpy
         }
         if (!oldInfo) {
             const bounds = currentSettings.bounds;
-            const videoSize: Size = screenInfo.videoSize;
+            const streamBounds = videoSettings.bounds;
             const onlyOneClient = this.clientsCount === 0;
-            const smallerThenCurrent = bounds && (bounds.width < videoSize.width || bounds.height < videoSize.height);
-            if (onlyOneClient || smallerThenCurrent) {
+            // All clients of a display share one encoder. Prefer the largest
+            // size anyone asked for instead of shrinking to the smallest
+            // container: a small tile or narrow tab must not downgrade the
+            // stream that other viewers are watching.
+            const largerThenStream = !!bounds && !!streamBounds && bounds.length() > streamBounds.length();
+            if (onlyOneClient || largerThenStream) {
                 min = currentSettings;
-            }
-            const minBounds = currentSettings.bounds?.intersect(min.bounds);
-            if (minBounds && !minBounds.equals(min.bounds)) {
-                min = StreamClientScrcpy.createVideoSettingsWithBounds(min, minBounds);
             }
         }
         if (!min.equals(videoSettings) || !this.joinedStream) {
@@ -395,6 +402,14 @@ export class StreamClientScrcpy
         if (current.bounds && current.bounds.equals(newBounds)) {
             return;
         }
+        // The display has a single encoder shared by every client, so resizing
+        // this client down would resize everyone down. Only let a lone client
+        // trade quality for bandwidth; with other viewers attached, keep the
+        // larger stream and scale it locally.
+        const shrinking = !!current.bounds && newBounds.length() < current.bounds.length();
+        if (shrinking && this.clientsCount > 1) {
+            return;
+        }
         const updated = StreamClientScrcpy.createVideoSettingsWithBounds(current, newBounds);
         this.player.setVideoSettings(updated, true, false);
         this.sendNewVideoSetting(updated);
@@ -438,20 +453,30 @@ export class StreamClientScrcpy
     }
 
     public getMaxSize(): Size | undefined {
+        let size: Size | undefined;
         if (this.videoDiv) {
             const w = this.videoDiv.clientWidth & ~15;
             const h = this.videoDiv.clientHeight & ~15;
             if (w && h) {
-                return new Size(w, h);
+                size = new Size(w, h);
             }
         }
-        if (!this.controlButtons) {
-            return;
+        if (!size) {
+            if (!this.controlButtons) {
+                return;
+            }
+            const body = document.body;
+            const width = (body.clientWidth - this.controlButtons.clientWidth) & ~15;
+            const height = body.clientHeight & ~15;
+            if (!width || !height) {
+                return;
+            }
+            size = new Size(width, height);
         }
-        const body = document.body;
-        const width = (body.clientWidth - this.controlButtons.clientWidth) & ~15;
-        const height = body.clientHeight & ~15;
-        return new Size(width, height);
+        return new Size(
+            Math.max(size.width, StreamClientScrcpy.MIN_FIT_WIDTH),
+            Math.max(size.height, StreamClientScrcpy.MIN_FIT_HEIGHT),
+        );
     }
 
     private setTouchListeners(player: BasePlayer): void {
