@@ -11,6 +11,34 @@ export type TileEntry = {
     ws: string;
 };
 
+export type DeviceLabelMap = Record<string, string>;
+
+// The healthcheck UI can pass a serial -> role label map (for example
+// emulator-5558 -> A2) on the tile URL. ws-scrcpy knows nothing about lab
+// roles itself, so treat a missing or malformed map as "no labels".
+export function readDeviceLabels(search = location.search): DeviceLabelMap {
+    const raw = new URLSearchParams(search).get('labels');
+    if (!raw) {
+        return {};
+    }
+    try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            return {};
+        }
+        const labels: DeviceLabelMap = {};
+        Object.entries(parsed).forEach(([udid, label]) => {
+            const text = String(label || '').trim();
+            if (udid && text) {
+                labels[udid] = text;
+            }
+        });
+        return labels;
+    } catch {
+        return {};
+    }
+}
+
 type TileSlot = {
     stream: StreamClientScrcpy;
     cell: HTMLElement;
@@ -21,8 +49,10 @@ export class TileView {
     private readonly grid: HTMLElement;
     private readonly titleEl: HTMLSpanElement;
     private readonly streamMap = new Map<string, TileSlot>();
+    private readonly labels: DeviceLabelMap;
 
     constructor(entries: TileEntry[], onClose: () => void) {
+        this.labels = readDeviceLabels();
         this.overlay = document.createElement('div');
         this.overlay.className = 'tile-overlay';
 
@@ -86,8 +116,10 @@ export class TileView {
         heading.className = 'tile-heading';
         const manufacturer = descriptor['ro.product.manufacturer'] || '';
         const model = descriptor['ro.product.model'] || '';
-        heading.innerText = [manufacturer, model].filter(Boolean).join(' ') || udid;
-        heading.title = udid;
+        const name = [manufacturer, model].filter(Boolean).join(' ') || udid;
+        const label = this.labels[udid] || '';
+        heading.innerText = label ? `${label} · ${name}` : name;
+        heading.title = label ? `${label} — ${name} (${udid})` : udid;
         cell.appendChild(heading);
 
         const streamContainer = document.createElement('div');

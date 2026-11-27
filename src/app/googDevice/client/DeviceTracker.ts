@@ -5,7 +5,7 @@ import { ACTION } from '../../../common/Action';
 import GoogDeviceDescriptor from '../../../types/GoogDeviceDescriptor';
 import { ControlCenterCommand } from '../../../common/ControlCenterCommand';
 import { StreamClientScrcpy } from './StreamClientScrcpy';
-import { TileView } from './TileView';
+import { TileView, readDeviceLabels } from './TileView';
 import SvgImage from '../../ui/SvgImage';
 import { html } from '../../ui/HtmlTag';
 import Util from '../../Util';
@@ -275,9 +275,11 @@ export class DeviceTracker extends BaseDeviceTracker<GoogDeviceDescriptor, never
         const isActive = device.state === DeviceState.DEVICE;
         let hasPid = false;
         const servicesId = `device_services_${fullName}`;
+        const label = readDeviceLabels()[device.udid] || '';
+        const deviceName = `${device['ro.product.manufacturer']} ${device['ro.product.model']}`.trim() || device.udid;
         const row = html`<div class="device ${isActive ? 'active' : 'not-active'}">
             <div class="device-header">
-                <div class="device-name">${device['ro.product.manufacturer']} ${device['ro.product.model']}</div>
+                <div class="device-name">${label ? `${label} · ${deviceName}` : deviceName}</div>
                 <div class="device-serial">${device.udid}</div>
                 <div class="device-version">
                     <div class="release-version">${device['ro.build.version.release']}</div>
